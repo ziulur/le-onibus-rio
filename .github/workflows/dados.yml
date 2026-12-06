@@ -1,0 +1,30 @@
+name: Atualizar dados dos ônibus
+on:
+  schedule:
+    - cron: '17 9 * * 1'   # toda segunda, 6h17 no Rio
+  workflow_dispatch:
+  push:
+    paths: ['core.js','scripts/**','.github/workflows/dados.yml']
+permissions:
+  contents: write
+jobs:
+  dados:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Baixar GTFS oficial da Prefeitura do Rio
+        run: |
+          curl -fL --retry 3 -o gtfs.zip "https://www.arcgis.com/sharing/rest/content/items/8ffe62ad3b2f42e49814bf941654ea6c/data"
+          unzip -o -q gtfs.zip -d gtfs
+      - name: Montar dados.json
+        run: node --max-old-space-size=6000 scripts/montar-dados.js gtfs dados.json
+      - name: Salvar no repositório
+        run: |
+          git config user.name "LE Games robô"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados.json
+          git diff --cached --quiet && echo "Sem mudanças" && exit 0
+          git commit -m "Dados dos ônibus atualizados $(date +%d/%m/%Y)"
+          git push
