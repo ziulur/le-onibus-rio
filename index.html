@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a5c36">
+<title>LE Ônibus Rio</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* LE Ônibus Rio — LE Games
+   Ideia: letreiro de ônibus (verde e amarelo) + mapa ao vivo
+   Celular primeiro: mapa em cima, painel embaixo */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f3,#0d1410);--card:light-dark(#fff,#16201a);--ink:light-dark(#0e1a13,#e8efe9);--mute:light-dark(#5b6a60,#93a399);--line:light-dark(#dde4de,#26332b);--g:#0a5c36;--y:#ffd21f;--o:#ff7a1a;--r:#e0482f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--g);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+.logo{background:var(--y);color:#111;font-weight:800;border-radius:8px;padding:4px 8px;font-size:14px}
+header h1{font-size:19px;margin:0;font-weight:800;flex:1}
+.st{font-size:12px;opacity:.9;white-space:nowrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--y);margin-right:5px;animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.3}}
+#map{flex:1 1 48%;min-height:200px;background:#cfd8d2}
+.panel{flex:1 1 52%;overflow:auto;background:var(--card);border-top:1px solid var(--line);padding:12px 14px 24px}
+.row{display:flex;gap:8px;align-items:center}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input{flex:1;width:100%;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);min-height:44px}
+input:focus,button:focus-visible{outline:3px solid var(--y);outline-offset:1px}
+button{min-height:44px;padding:0 14px;border:0;border-radius:12px;background:var(--g);color:#fff;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.big{width:100%;margin-top:10px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;background:var(--bg);color:var(--ink);border:2px solid var(--line);font-size:14px}
+.tabs button.on{background:var(--y);color:#111;border-color:var(--y)}
+.fld{position:relative;margin-bottom:8px}
+.fld label{font-size:13px;color:var(--mute);font-weight:700}
+.sug{position:absolute;left:0;right:0;top:100%;z-index:2000;background:var(--card);border:2px solid var(--line);border-radius:12px;max-height:260px;overflow:auto;box-shadow:0 8px 24px #0003}
+.sug button{display:block;width:100%;text-align:left;background:none;color:var(--ink);border-radius:0;border-bottom:1px solid var(--line);font-weight:500;padding:8px 12px}
+.sug small{display:block;color:var(--mute)}
+h2{font-size:15px;margin:14px 0 6px;color:var(--mute);font-weight:700}
+.opt{border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:var(--bg)}
+.opt.on{border-color:var(--g)}
+.opt .top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tot{margin-left:auto;font-size:22px;font-weight:800;white-space:nowrap}
+.tot small{font-size:13px}
+.badge{background:var(--g);color:#fff;border-radius:8px;padding:3px 8px;font-weight:800;font-size:14px;white-space:nowrap}
+.badge.b2{background:var(--o)}
+.walk{color:var(--mute);font-size:13px;white-space:nowrap}
+.live{color:var(--g);font-weight:700;font-size:14px}
+.live.no{color:var(--mute);font-weight:500}
+.sub{color:var(--mute);font-size:13px}
+.step{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.ico{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg);font-size:17px}
+.msg{background:var(--bg);border:2px dashed var(--line);border-radius:12px;padding:12px;color:var(--mute);font-size:14px;margin:8px 0}
+.warn{border-color:var(--r);color:var(--ink)}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--g);width:0}
+.trip{position:sticky;top:-12px;z-index:5;background:var(--y);color:#111;border-radius:12px;padding:10px 12px;margin:-4px 0 10px;font-weight:700}
+.trip b{font-size:22px}
+.bus-ic{background:var(--g);color:#fff;font:800 11px Archivo,sans-serif;border:2px solid #fff;border-radius:7px;padding:1px 4px;white-space:nowrap;box-shadow:0 1px 4px #0006}
+.bus-ic.b2{background:var(--o)}
+.me-ic{width:18px;height:18px;border-radius:50%;background:#1e6bff;border:3px solid #fff;box-shadow:0 0 0 6px #1e6bff44}
+.pin{width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 1px 4px #0007}
+.stop-ic{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--g)}
+@media(min-width:900px){body{flex-direction:row;flex-wrap:wrap}header{width:100%}#map{flex:1 1 60%;height:calc(100% - 56px)}.panel{flex:0 0 420px;height:calc(100% - 56px);border-top:0;border-left:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">LE</span>
+  <h1>Ônibus Rio</h1>
+  <span class="st" id="st">Iniciando…</span>
+</header>
+<div id="map"></div>
+<section class="panel" id="panel">
+  <div class="tabs">
+    <button id="tRota" class="on">🧭 Como chegar</button>
+    <button id="tLinha">🚌 Linhas ao vivo</button>
+  </div>
+  <div id="out"><div class="msg">Carregando…</div></div>
+</section>
+
+<!-- ===== Núcleo: leitura dos dados oficiais (GTFS) e cálculo de rotas ===== -->
+<script id="core">
+const WALK=75;            // metros por minuto a pé
+const MAXWALK=800;        // distância máxima até o ponto
+const TRANSFER=300;       // caminhada máxima na baldeação
+function distM(a,b){const R=6371e3,r=Math.PI/180,x=(b[0]-a[0])*r,y=(b[1]-a[1])*r;const h=Math.sin(x/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function splitQ(s){const o=[];let c='',q=false;for(let i=0;i<s.length;i++){const ch=s[i];if(q){if(ch==='"'){if(s[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','){o.push(c);c=''}else c+=ch}o.push(c);return o}
+function eachRow(text,cb){
+  if(!text)return;
+  if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);
+  let p=0,H=null;const n=text.length;
+  while(p<n){let e=text.indexOf('\n',p);if(e<0)e=n;let l=text.slice(p,e);p=e+1;
+    if(l.endsWith('\r'))l=l.slice(0,-1);if(!l)continue;
+    const f=l.indexOf('"')<0?l.split(','):splitQ(l);
+    if(!H){H={};f.forEach((k,i)=>H[k.trim()]=i);continue}
+    cb(f,H);}
+}
+const hms=s=>{if(!s)return NaN;const a=s.trim().split(':');return a.length<2?NaN:(+a[0])*60+(+a[1])+(+(a[2]||0))/60};
+
+// files = {'stops.txt': texto, ...}  →  dados compactos
+function buildData(files){
+  const stops=[],sIdx=new Map();
+  eachRow(files['stops.txt'],(f,H)=>{const lt=(f[H.location_type]||'').trim();if(lt&&lt!=='0')return;
+    const lat=+f[H.stop_lat],lng=+f[H.stop_lon];if(!isFinite(lat)||!isFinite(lng)||!lat)return;
+    sIdx.set(f[H.stop_id],stops.length);stops.push([(f[H.stop_name]||'Ponto').trim(),lat,lng])});
+  const routes=[],rIdx=new Map();
+  eachRow(files['routes.txt'],(f,H)=>{rIdx.set(f[H.route_id],routes.length);
+    routes.push([(f[H.route_short_name]||'').trim(),(f[H.route_long_name]||'').trim(),(f[H.route_color]||'').trim()])});
+  const pats=[],key=new Map(),chosen=new Map(),tripPat=new Map();
+  eachRow(files['trips.txt'],(f,H)=>{const r=rIdx.get(f[H.route_id]);if(r==null)return;
+    const k=f[H.route_id]+'|'+(f[H.direction_id]||'')+'|'+(f[H.shape_id]||f[H.trip_headsign]||'');
+    let pi=key.get(k);
+    if(pi==null){pi=pats.length;key.set(k,pi);pats.push({r,h:(f[H.trip_headsign]||'').trim(),s:[],t:[],f:[]});chosen.set(f[H.trip_id],pi)}
+    tripPat.set(f[H.trip_id],pi)});
+  const tmp=[];
+  eachRow(files['stop_times.txt'],(f,H)=>{const pi=chosen.get(f[H.trip_id]);if(pi==null)return;
+    const si=sIdx.get(f[H.stop_id]);if(si==null)return;
+    (tmp[pi]||(tmp[pi]=[])).push([+f[H.stop_sequence],si,hms(f[H.arrival_time]||f[H.departure_time])])});
+  eachRow(files['frequencies.txt'],(f,H)=>{const pi=tripPat.get(f[H.trip_id]);if(pi==null)return;
+    const P=pats[pi];if(P.f.length<48)P.f.push([Math.round(hms(f[H.start_time])),Math.round(hms(f[H.end_time])),Math.max(1,Math.round(+f[H.headway_secs]/60))])});
+  const out=[];
+  pats.forEach((P,pi)=>{const a=tmp[pi];if(!a||a.length<2)return;a.sort((x,y)=>x[0]-y[0]);
+    P.s=a.map(x=>x[1]);
+    const t0=a[0][2];let ok=a.every(x=>isFinite(x[2]))&&a[a.length-1][2]>t0;
+    if(ok)P.t=a.map(x=>Math.round((x[2]-t0)*10)/10);
+    else{let c=0;P.t=[0];for(let i=1;i<P.s.length;i++){c+=distM(stops[P.s[i-1]].slice(1),stops[P.s[i]].slice(1))*1.25/300;P.t.push(Math.round(c*10)/10)}} // 18 km/h
+    out.push(P)});
+  return{v:2,made:Date.now(),stops,routes,pats:out};
+}
+
+// Índices em memória
+let D=null,SP=null,GRID=null;
+const CELL=0.005;
+function index(data){
+  D=data;SP=D.stops.map(()=>[]);GRID=new Map();
+  D.pats.forEach((P,p)=>P.s.forEach((s,pos)=>SP[s].push([p,pos])));
+  D.stops.forEach((s,i)=>{const k=Math.floor(s[1]/CELL)+','+Math.floor(s[2]/CELL);(GRID.get(k)||GRID.set(k,[]).get(k)).push(i)});
+}
+function near(pt,r){const a=Math.floor(pt[0]/CELL),b=Math.floor(pt[1]/CELL),n=Math.ceil(r/500)+1,o=[];
+  for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){const c=GRID.get((a+i)+','+(b+j));if(c)for(const s of c){if(!SP[s].length)continue;const d=distM(pt,D.stops[s].slice(1));if(d<=r)o.push({i:s,d})}}
+  return o.sort((x,y)=>x.d-y.d)}
+function headway(P,now){for(const [a,b,h] of P.f){if((now>=a&&now<b)||(now+1440>=a&&now+1440<b))return h}return P.f.length?30:15}
+
+// Planeja rotas: direto ou com 1 baldeação
+function plan(O,Dst,now){
+  const oS=near(O,MAXWALK).slice(0,60),dS=near(Dst,MAXWALK).slice(0,60);
+  const reach=new Map();
+  for(const x of dS)for(const [p,pos] of SP[x.i])(reach.get(p)||reach.set(p,[]).get(p)).push({pos,d:x.d,i:x.i});
+  const best=new Map(),tcache=new Map();
+  const add=(legs,tot,w1,w2)=>{const k=legs.map(l=>D.routes[D.pats[l.p].r][0]).join('>');const c=best.get(k);if(!c||c.tot>tot)best.set(k,{legs,tot,w1,w2})};
+  const tr=s=>{let v=tcache.get(s);if(!v){v=near(D.stops[s].slice(1),TRANSFER).slice(0,12);tcache.set(s,v)}return v};
+  for(const o of oS)for(const [p,i] of SP[o.i]){
+    const P=D.pats[p],w1=o.d/WALK,wt1=headway(P,now)/2;
+    const rr=reach.get(p);
+    if(rr)for(const x of rr)if(x.pos>i)add([{p,a:i,b:x.pos}],w1+wt1+(P.t[x.pos]-P.t[i])+x.d/WALK,o.d,x.d);
+    for(let k=i+1;k<P.s.length;k++){const r1=P.t[k]-P.t[i];if(r1>100)break;
+      for(const t of tr(P.s[k]))for(const [q,m] of SP[t.i]){const Q=D.pats[q];if(Q.r===P.r)continue;const rq=reach.get(q);if(!rq)continue;
+        for(const x of rq)if(x.pos>m)add([{p,a:i,b:k},{p:q,a:m,b:x.pos,tw:t.d}],w1+wt1+r1+t.d/WALK+headway(Q,now)/2+(Q.t[x.pos]-Q.t[m])+x.d/WALK+5,o.d,x.d)}}
+  }
+  const res=[...best.values()].sort((a,b)=>a.tot-b.tot);
+  const dw=distM(O,Dst)*1.3;
+  if(dw<2000)res.push({legs:[],tot:dw/WALK,w1:dw,w2:0});
+  res.sort((a,b)=>a.tot-b.tot);
+  // remove opções muito piores que a melhor
+  const min=res.length?res[0].tot:0;
+  return res.filter(r=>r.tot<=min*2+10).slice(0,6);
+}
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const GTFS_URL='https://www.arcgis.com/sharing/rest/content/items/8ffe62ad3b2f42e49814bf941654ea6c/data';
+const DATARIO='https://www.data.rio/datasets/8ffe62ad3b2f42e49814bf941654ea6c/about';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const fmtMin=m=>m<60?Math.round(m)+'<small> min</small>':Math.floor(m/60)+'h'+String(Math.round(m%60)).padStart(2,'0');
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const sName=i=>D.stops[i][0]||'Ponto';
+const sPt=i=>[D.stops[i][1],D.stops[i][2]];
+
+// ---- banco local (guarda os dados processados)
+const idb={db:null,
+  open(){return new Promise(r=>{try{const q=indexedDB.open('le-onibus',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>{this.db=q.result;r()};q.onerror=()=>r()}catch(e){r()}})},
+  get(k){return new Promise(r=>{try{const q=this.db.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})},
+  set(k,v){return new Promise(r=>{try{const t=this.db.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=r;t.onerror=r}catch(e){r()}})}};
+
+// ---- mapa
+const map=L.map('map',{zoomControl:false}).setView([-22.91,-43.35],11);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+L.control.zoom({position:'bottomright'}).addTo(map);
+const lyRoute=L.layerGroup().addTo(map),lyBus=L.layerGroup().addTo(map),lyPins=L.layerGroup().addTo(map);
+const icon=(html,w,h)=>L.divIcon({className:'',html,iconSize:[w,h],iconAnchor:[w/2,h/2]});
+let meMk=null,me=ls.get('me',null);
+function drawMe(){if(!me)return;if(meMk)meMk.setLatLng(me);else meMk=L.marker(me,{icon:icon('<div class="me-ic"></div>',18,18),zIndexOffset:2000}).addTo(map)}
+drawMe();
+
+// ---- estado
+let tab='rota',orig=null,dest=null,opts=[],sel=-1,trip=false,watch=null,warned=-1;
+let buses=[],prev={},liveOk=null,liveLine=ls.get('line','');
+
+// ---- GPS ao vivo da Prefeitura (ônibus + BRT)
+const num=v=>parseFloat(String(v).replace(',','.'));
+const rio=ms=>{const d=new Date(ms-3*3600e3).toISOString();return d.slice(0,10)+'+'+d.slice(11,19)};
+async function loadLive(){
+  const list=[];let ok=false;
+  try{const n=Date.now();const r=await fetch(`https://dados.mobilidade.rio/gps/sppo?dataInicial=${rio(n-4*60e3)}&dataFinal=${rio(n)}`);
+    if(r.ok){const j=await r.json();const last={};for(const b of j){const t=num(b.datahora);if(!last[b.ordem]||last[b.ordem].t<t)last[b.ordem]={id:b.ordem,l:String(b.linha||'').trim().toUpperCase(),pt:[num(b.latitude),num(b.longitude)],v:num(b.velocidade)||0,t}}list.push(...Object.values(last));ok=true}}catch(e){}
+  try{const r=await fetch('https://dados.mobilidade.rio/gps/brt');
+    if(r.ok){const j=await r.json();for(const b of (j.veiculos||[]))list.push({id:b.codigo,l:String(b.linha||'').trim().toUpperCase(),pt:[num(b.latitude),num(b.longitude)],v:num(b.velocidade)||0,t:num(b.dataHora)});ok=true}}catch(e){}
+  for(const b of buses)prev[b.id]=b;
+  buses=list.filter(b=>b.l&&isFinite(b.pt[0])&&b.pt[0]<-22&&b.pt[0]>-23.2);
+  liveOk=ok;
+  $('#st').innerHTML=ok?`<span class="dot"></span>Ao vivo · ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`:'Sem GPS ao vivo';
+  refresh();
+}
+// quanto falta para o próximo ônibus da linha chegar ao ponto (posição "a" do trajeto)
+function liveEta(leg){
+  const P=D.pats[leg.p],name=D.routes[P.r][0].toUpperCase();
+  let best=null,n=0;
+  for(const b of buses){if(b.l!==name)continue;
+    let k=-1,kd=350;for(let i=0;i<=leg.a;i++){const d=distM(b.pt,sPt(P.s[i]));if(d<kd){kd=d;k=i}}
+    if(k<0)continue;
+    const pb=prev[b.id];if(pb){let k2=-1,d2=350;for(let i=0;i<P.s.length;i++){const d=distM(pb.pt,sPt(P.s[i]));if(d<d2){d2=d;k2=i}}if(k2>k)continue}
+    n++;const m=Math.max(0,P.t[leg.a]-P.t[k]);if(!best||m<best.m)best={m,b}}
+  return best?{...best,n}:null;
+}
+
+// ---- carregar dados oficiais
+async function boot(){
+  await idb.open();
+  const d=await idb.get('gtfs');
+  if(d&&d.v===2){index(d);ready();return}
+  showLoader();
+  autoDownload();
+}
+function showLoader(err){
+  $('#out').innerHTML=`<h2>Primeiro uso: baixar mapa das linhas</h2>
+  <div class="msg">Vou baixar os pontos e trajetos oficiais dos ônibus do Rio (dados abertos da Prefeitura). Isso acontece <b>uma vez só</b>; depois fica salvo neste aparelho.</div>
+  <div id="prog"><div class="sub" id="pl">Baixando…</div><div class="bar"><i id="pb"></i></div></div>
+  ${err?`<div class="msg warn">Não consegui baixar automaticamente. Faça assim:<br>1. Abra <a href="${DATARIO}" target="_blank" rel="noopener">o GTFS do Rio no Data.Rio</a> e toque em <b>Baixar</b>.<br>2. Volte aqui e escolha o arquivo <b>.zip</b>:</div>`:''}
+  <label class="ghost" style="display:block"><input type="file" id="zf" accept=".zip,application/zip"></label>`;
+  $('#zf').onchange=e=>{const f=e.target.files[0];if(f)processZip(f)};
+}
+async function autoDownload(){
+  try{
+    const r=await fetch(GTFS_URL);if(!r.ok)throw 0;
+    const tot=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
+      $('#pl').textContent=`Baixando… ${(got/1048576).toFixed(1)} MB${tot?' de '+(tot/1048576).toFixed(1)+' MB':''}`;
+      if(tot)$('#pb').style.width=(got/tot*100)+'%'}
+    await processZip(new Blob(parts));
+  }catch(e){showLoader(true);$('#prog').style.display='none'}
+}
+async function processZip(blob){
+  try{
+    $('#pl').textContent='Abrindo arquivo…';$('#pb').style.width='100%';$('#prog').style.display='';
+    const z=await JSZip.loadAsync(blob),files={};
+    for(const n of ['stops.txt','routes.txt','trips.txt','stop_times.txt','frequencies.txt']){
+      const f=z.file(new RegExp('(^|/)'+n.replace('.','\\.')+'$'))[0];
+      if(f){$('#pl').textContent='Lendo '+n+'…';await new Promise(r=>setTimeout(r,30));files[n]=await f.async('string')}}
+    if(!files['stops.txt']||!files['stop_times.txt'])throw new Error('Arquivo não parece ser um GTFS');
+    $('#pl').textContent='Montando o mapa de linhas…';await new Promise(r=>setTimeout(r,30));
+    const d=buildData(files);
+    await idb.set('gtfs',d);index(d);ready();
+  }catch(e){showLoader(true);$('#out').insertAdjacentHTML('afterbegin',`<div class="msg warn">Erro: ${esc(e.message||e)}</div>`)}
+}
+function ready(){
+  orig=ls.get('orig',null);dest=ls.get('dest',null);
+  if(orig&&dest)go();else render();
+  loadLive();setInterval(loadLive,30000);
+  locate(false);
+}
+
+// ---- localização do usuário
+function locate(fly,cb){
+  if(!navigator.geolocation){cb&&cb(false);return}
+  navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];ls.set('me',me);drawMe();
+    if(fly)map.setView(me,15);if(!orig||orig.me){orig={me:1,n:'Minha localização',pt:me};ls.set('orig',orig);go()}cb&&cb(true)},()=>cb&&cb(false),{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
+}
+
+// ---- tela "Como chegar"
+function render(){
+  if(!D)return;
+  if(tab==='linha')return renderLine();
+  const o=$('#out');
+  let h='';
+  if(trip&&sel>=0)h+=`<div class="trip" id="tripbox">Viagem em andamento…</div>`;
+  h+=`<div class="fld"><label for="fo">Saindo de</label><div class="row"><input id="fo" placeholder="Ponto, rua ou lugar" value="${esc(orig?orig.n:'')}" autocomplete="off"><button class="ghost" id="bme" aria-label="Usar minha localização">📍</button></div><div class="sug" id="so" hidden></div></div>
+  <div class="fld"><label for="fd">Indo para</label><div class="row"><input id="fd" placeholder="Para onde você vai?" value="${esc(dest?dest.n:'')}" autocomplete="off"><button class="ghost" id="bsw" aria-label="Inverter">⇅</button></div><div class="sug" id="sd" hidden></div></div>
+  <div class="sub">Dica: toque no mapa para marcar o destino.</div>`;
+  if(orig&&dest){
+    if(!opts.length)h+=`<div class="msg">Não achei ônibus municipal ligando esses dois lugares (com até 1 baldeação). Tente um ponto mais perto de uma avenida principal.</div>`;
+    else{h+=`<h2>Melhores caminhos agora</h2>`+opts.map((r,i)=>optCard(r,i)).join('');
+      if(sel>=0)h+=steps(opts[sel]);}
+  }
+  h+=`<p class="sub" style="margin-top:16px">Dados: GTFS oficial da Prefeitura do Rio (Data.Rio) e GPS dos ônibus. Tempos são estimativas. <button class="ghost" id="upd" style="min-height:32px;font-size:13px;padding:0 8px">Atualizar dados</button></p>`;
+  o.innerHTML=h;
+  bindSearch('fo','so',v=>{orig=v;ls.set('orig',v);go()});
+  bindSearch('fd','sd',v=>{dest=v;ls.set('dest',v);go()});
+  $('#bme').onclick=()=>locate(true,ok=>{if(!ok)o.insertAdjacentHTML('afterbegin','<div class="msg warn">Não consegui sua localização. Digite onde você está.</div>');else go()});
+  $('#bsw').onclick=()=>{[orig,dest]=[dest,orig];ls.set('orig',orig);ls.set('dest',dest);go()};
+  $('#upd').onclick=async()=>{await idb.set('gtfs',null);location.reload()};
+  o.querySelectorAll('[data-o]').forEach(el=>el.onclick=()=>{sel=+el.dataset.o;trip=false;render();draw()});
+  const bt=$('#btrip');if(bt)bt.onclick=()=>trip?stopTrip():startTrip();
+  if(trip)tripUpdate();
+}
+function optCard(r,i){
+  const parts=[];
+  if(!r.legs.length)parts.push(`<span class="walk">🚶 Só a pé · ${(r.w1/1000).toFixed(1).replace('.',',')} km</span>`);
+  else{parts.push(`<span class="walk">🚶 ${Math.max(1,Math.round(r.w1/WALK))}′</span>`);
+    r.legs.forEach((l,j)=>{if(j)parts.push(`<span class="walk">↔ ${l.tw>30?Math.round(l.tw/WALK)+'′':''}</span>`);parts.push(`<span class="badge ${j?'b2':''}">${esc(D.routes[D.pats[l.p].r][0])}</span>`)});
+    parts.push(`<span class="walk">🚶 ${Math.max(1,Math.round(r.w2/WALK))}′</span>`)}
+  let lv='';
+  if(r.legs.length){const e=liveEta(r.legs[0]),nm=esc(D.routes[D.pats[r.legs[0].p].r][0]);
+    lv=e?`<div class="live">🟢 Próximo ${nm} chega no ponto em ~${Math.max(1,Math.round(e.m))} min</div>`:`<div class="live no">${liveOk?'Nenhum '+nm+' com GPS vindo agora · passa a cada ~'+headway(D.pats[r.legs[0].p],nowMin())+' min':'Sem GPS ao vivo · passa a cada ~'+headway(D.pats[r.legs[0].p],nowMin())+' min'}</div>`}
+  return `<div class="opt ${i===sel?'on':''}" data-o="${i}" role="button" tabindex="0"><div class="top">${parts.join('')}<span class="tot">${fmtMin(r.tot)}</span></div>${lv}</div>`;
+}
+function steps(r){
+  let h=`<h2>Passo a passo</h2>`;
+  const st=(ic,t,s)=>`<div class="step"><div class="ico">${ic}</div><div>${t}${s?`<div class="sub">${s}</div>`:''}</div></div>`;
+  if(!r.legs.length)return h+st('🚶','Vá a pé até o destino',`${Math.round(r.tot)} min`)+`<button class="big" id="btrip">${trip?'Encerrar':'▶ Iniciar viagem'}</button>`;
+  r.legs.forEach((l,j)=>{const P=D.pats[l.p],R=D.routes[P.r];
+    if(j===0)h+=st('🚶',`Caminhe até o ponto <b>${esc(sName(P.s[l.a]))}</b>`,`${Math.round(r.w1)} m · ${Math.max(1,Math.round(r.w1/WALK))} min`);
+    else h+=st('↔',l.tw>30?`Caminhe ${Math.round(l.tw)} m até o ponto <b>${esc(sName(P.s[l.a]))}</b>`:`Fique no ponto <b>${esc(sName(P.s[l.a]))}</b>`,'Baldeação');
+    const e=liveEta(l);
+    h+=st('🚌',`Pegue o <span class="badge ${j?'b2':''}">${esc(R[0])}</span> sentido <b>${esc(P.h||R[1])}</b>`,e?`🟢 Ao vivo: próximo em ~${Math.max(1,Math.round(e.m))} min`:`Passa a cada ~${headway(P,nowMin())} min`);
+    h+=st('🔔',`Desça em <b>${esc(sName(P.s[l.b]))}</b>`,`${l.b-l.a} paradas · ~${Math.round(P.t[l.b]-P.t[l.a])} min de viagem`)});
+  h+=st('🏁',`Caminhe até <b>${esc(dest.n)}</b>`,`${Math.round(r.w2)} m · ${Math.max(1,Math.round(r.w2/WALK))} min`);
+  return h+`<button class="big" id="btrip">${trip?'■ Encerrar viagem':'▶ Iniciar viagem (aviso de onde descer)'}</button>`;
+}
+function go(){
+  sel=-1;trip=false;opts=[];
+  if(orig&&dest){opts=plan(orig.pt,dest.pt,nowMin());if(opts.length)sel=0}
+  render();draw();
+}
+// ---- desenho no mapa
+function draw(){
+  lyRoute.clearLayers();lyPins.clearLayers();
+  const pts=[];
+  if(orig){L.marker(orig.pt,{icon:icon('<div class="pin" style="background:#1e6bff"></div>',22,22)}).addTo(lyPins);pts.push(orig.pt)}
+  if(dest){L.marker(dest.pt,{icon:icon('<div class="pin" style="background:#e0482f"></div>',22,22)}).bindPopup(esc(dest.n)).addTo(lyPins);pts.push(dest.pt)}
+  const r=opts[sel];
+  if(r){let last=orig.pt;
+    r.legs.forEach((l,j)=>{const P=D.pats[l.p],line=P.s.slice(l.a,l.b+1).map(sPt),c=j?'#ff7a1a':'#0a5c36';
+      L.polyline([last,line[0]],{color:'#777',dashArray:'4 8',weight:4}).addTo(lyRoute);
+      L.polyline(line,{color:c,weight:6,opacity:.9}).addTo(lyRoute);
+      [line[0],line[line.length-1]].forEach((p,k)=>L.marker(p,{icon:icon('<div class="stop-ic"></div>',12,12)}).bindPopup(esc(sName(P.s[k?l.b:l.a]))).addTo(lyRoute));
+      pts.push(...line);last=line[line.length-1]});
+    L.polyline([last,dest.pt],{color:'#777',dashArray:'4 8',weight:4}).addTo(lyRoute)}
+  if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:16});
+  drawBuses();
+}
+function drawBuses(){
+  lyBus.clearLayers();
+  const want=new Map();
+  if(tab==='linha'&&liveLine)want.set(liveLine.toUpperCase(),'');
+  else if(opts[sel])opts[sel].legs.forEach((l,j)=>want.set(D.routes[D.pats[l.p].r][0].toUpperCase(),j?'b2':''));
+  for(const b of buses){if(!want.has(b.l))continue;
+    L.marker(b.pt,{icon:L.divIcon({className:'',html:`<div class="bus-ic ${want.get(b.l)}">${esc(b.l)}</div>`,iconSize:null,iconAnchor:[16,10]})}).bindPopup(`Linha ${esc(b.l)} · ônibus ${esc(b.id)} · ${Math.round(b.v)} km/h`).addTo(lyBus)}
+}
+function refresh(){if(!D)return;if(tab==='linha')renderLine();else if(!document.activeElement||document.activeElement.tagName!=='INPUT')render();drawBuses()}
+
+// ---- busca de lugares: pontos de ônibus + endereços (OpenStreetMap)
+function bindSearch(id,sid,pick){
+  const inp=$('#'+id),box=$('#'+sid);let tm=null;
+  const show=items=>{box.hidden=!items.length;box.innerHTML=items.map((x,i)=>`<button data-i="${i}">${esc(x.n)}${x.s?`<small>${esc(x.s)}</small>`:''}</button>`).join('');
+    box.querySelectorAll('button').forEach(b=>b.onmousedown=b.onclick=e=>{e.preventDefault();const x=items[+b.dataset.i];box.hidden=true;pick({n:x.n,pt:x.pt})})};
+  inp.oninput=()=>{const q=inp.value.trim().toLowerCase();clearTimeout(tm);if(q.length<3){box.hidden=true;return}
+    const loc=[];for(let i=0;i<D.stops.length&&loc.length<6;i++){if(!SP[i].length)continue;if(D.stops[i][0].toLowerCase().includes(q))loc.push({n:D.stops[i][0],s:'Ponto de ônibus',pt:sPt(i)})}
+    show(loc);
+    tm=setTimeout(async()=>{try{const r=await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=br&viewbox=-43.8,-22.74,-43.09,-23.09&bounded=1&accept-language=pt-BR&q=${encodeURIComponent(inp.value)}`);
+      const j=await r.json();show([...j.map(x=>({n:x.display_name.split(',').slice(0,2).join(','),s:x.display_name.split(',').slice(2,4).join(','),pt:[+x.lat,+x.lon]})),...loc].slice(0,9))}catch(e){}},700)};
+  inp.onblur=()=>setTimeout(()=>box.hidden=true,200);
+}
+map.on('click',e=>{if(tab!=='rota'||!D)return;dest={n:'Ponto marcado no mapa',pt:[e.latlng.lat,e.latlng.lng]};ls.set('dest',dest);go()});
+
+// ---- viagem ao vivo: segue sua localização e avisa onde descer
+function startTrip(){
+  if(!navigator.geolocation){alertBox('Seu navegador não libera localização.');return}
+  trip=true;warned=-1;render();
+  watch=navigator.geolocation.watchPosition(p=>{me=[p.coords.latitude,p.coords.longitude];drawMe();map.panTo(me);tripUpdate()},()=>alertBox('Não consegui acompanhar sua localização.'),{enableHighAccuracy:true,maximumAge:5000});
+}
+function stopTrip(){trip=false;if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;render()}
+function alertBox(t){$('#out').insertAdjacentHTML('afterbegin',`<div class="msg warn">${esc(t)}</div>`)}
+function tripUpdate(){
+  const box=$('#tripbox'),r=opts[sel];if(!box||!r||!me)return;
+  if(!r.legs.length){const d=distM(me,dest.pt);box.innerHTML=d<60?'🏁 Você chegou!':`Faltam <b>${Math.round(d)} m</b> até o destino`;return}
+  // em qual trecho você está: o ponto mais perto em todos os trechos
+  let bl=-1,bk=-1,bd=1e9;
+  r.legs.forEach((l,j)=>{const P=D.pats[l.p];for(let k=l.a;k<=l.b;k++){const d=distM(me,sPt(P.s[k]));if(d<bd){bd=d;bl=j;bk=k}}});
+  const L0=r.legs[0],P0=D.pats[L0.p];
+  if(bd>250||(bl===0&&bk===L0.a&&distM(me,sPt(P0.s[L0.a]))<120&&!tripUpdate.on)){
+    const ds=distM(me,sPt(P0.s[L0.a])),e=liveEta(L0);
+    box.innerHTML=ds>80?`🚶 Vá até o ponto <b>${esc(sName(P0.s[L0.a]))}</b> · ${Math.round(ds)} m`:`🚏 Você está no ponto. ${e?`Próximo <b>${esc(D.routes[P0.r][0])}</b> em ~${Math.max(1,Math.round(e.m))} min`:'Aguarde o '+esc(D.routes[P0.r][0])}`;
+    if(bk>L0.a)tripUpdate.on=1;return}
+  tripUpdate.on=1;
+  const l=r.legs[bl],P=D.pats[l.p],left=l.b-bk;
+  if(left<=0){box.innerHTML=bl<r.legs.length-1?`🔔 <b>Desça agora!</b> Baldeação para o ${esc(D.routes[D.pats[r.legs[bl+1].p].r][0])}`:`🔔 <b>Desça agora!</b> Depois caminhe ${Math.round(r.w2)} m`;buzz(bl*100+0);return}
+  box.innerHTML=`🚌 ${esc(D.routes[P.r][0])} · Faltam <b>${left}</b> parada${left>1?'s':''} · descer em ${esc(sName(P.s[l.b]))}`;
+  if(left<=2)buzz(bl*100+left);
+}
+function buzz(k){if(warned===k)return;warned=k;try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+
+// ---- aba "Linhas ao vivo"
+function renderLine(){
+  const o=$('#out');
+  const sel=liveLine.toUpperCase(),list=buses.filter(b=>b.l===sel);
+  let h=`<div class="row"><input id="ql" placeholder="Número da linha (ex: 474)" value="${esc(liveLine)}" inputmode="search"><button id="gl">Ver</button></div>`;
+  if(!liveOk&&liveOk!==null)h+=`<div class="msg warn">O GPS da Prefeitura não respondeu. Tento de novo a cada 30 s.</div>`;
+  if(sel){
+    const pats=D.pats.filter(P=>D.routes[P.r][0].toUpperCase()===sel);
+    h+=`<h2>Linha ${esc(liveLine)} · ${list.length} ônibus com GPS agora</h2>`;
+    if(pats.length)h+=pats.slice(0,4).map(P=>`<div class="sub">→ ${esc(P.h||D.routes[P.r][1])} · ${P.s.length} pontos</div>`).join('');
+    if(me&&pats.length){
+      // ponto da linha mais perto de você e quanto falta
+      let best=null;pats.forEach(P=>{const p=D.pats.indexOf(P);P.s.forEach((s,a)=>{const d=distM(me,sPt(s));if(!best||d<best.d)best={p,a,d}})});
+      if(best&&best.d<1500){const e=liveEta({p:best.p,a:best.a});
+        h+=`<div class="opt on" style="cursor:default"><div class="sub">Ponto mais perto de você (${Math.round(best.d)} m)</div><b>${esc(sName(D.pats[best.p].s[best.a]))}</b><div class="${e?'live':'live no'}">${e?`🟢 Próximo chega em ~${Math.max(1,Math.round(e.m))} min`:'Nenhum ônibus vindo com GPS agora'}</div></div>`}}
+    if(!list.length)h+=`<div class="msg">Nenhum ônibus da linha ${esc(liveLine)} com GPS ligado agora.</div>`;
+  }else h+=`<div class="msg">Digite o número de uma linha para ver os ônibus andando no mapa.</div>`;
+  o.innerHTML=h;
+  const pick=()=>{liveLine=$('#ql').value.trim();ls.set('line',liveLine);lyRoute.clearLayers();
+    D.pats.filter(P=>D.routes[P.r][0].toUpperCase()===liveLine.toUpperCase()).slice(0,2).forEach((P,i)=>L.polyline(P.s.map(sPt),{color:i?'#ff7a1a':'#0a5c36',weight:5,opacity:.7}).addTo(lyRoute));
+    const pts=buses.filter(b=>b.l===liveLine.toUpperCase()).map(b=>b.pt);if(pts.length)map.fitBounds(pts,{padding:[30,30],maxZoom:15});
+    renderLine();drawBuses()};
+  $('#gl').onclick=pick;$('#ql').onkeydown=e=>{if(e.key==='Enter')pick()};
+}
+function setTab(t){tab=t;$('#tRota').classList.toggle('on',t==='rota');$('#tLinha').classList.toggle('on',t==='linha');lyRoute.clearLayers();lyPins.clearLayers();if(t==='rota'){render();draw()}else{renderLine();drawBuses()}}
+$('#tRota').onclick=()=>setTab('rota');
+$('#tLinha').onclick=()=>setTab('linha');
+
+boot();
+}
+</script>
+</body>
+</html>
