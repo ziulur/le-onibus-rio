@@ -16,7 +16,16 @@ jobs:
         with: { node-version: 20 }
       - name: Baixar GTFS oficial da Prefeitura do Rio
         run: |
-          curl -fL --retry 3 -o gtfs.zip "https://www.arcgis.com/sharing/rest/content/items/8ffe62ad3b2f42e49814bf941654ea6c/data"
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36"
+          for URL in \
+            "https://www.arcgis.com/sharing/rest/content/items/8ffe62ad3b2f42e49814bf941654ea6c/data" \
+            "https://files.mobilitydatabase.org/mdb-1791/latest.zip" \
+            "https://files.mobilitydatabase.org/mdb-1791/mdb-1791-202608080056/mdb-1791-202608080056.zip"; do
+            echo "Tentando $URL"
+            if curl -fsSL --retry 2 -A "$UA" -o gtfs.zip "$URL" && unzip -tq gtfs.zip >/dev/null 2>&1; then echo "Baixado de $URL"; break; fi
+            rm -f gtfs.zip
+          done
+          test -f gtfs.zip
           unzip -o -q gtfs.zip -d gtfs
       - name: Montar dados.json
         run: node --max-old-space-size=6000 scripts/montar-dados.js gtfs dados.json
